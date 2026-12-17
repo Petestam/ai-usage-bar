@@ -1,6 +1,6 @@
 {
   "name": "ai-usage-bar",
-  "version": "1.7.3",
+  "version": "1.7.4",
   "description": "Menu bar and system tray app that tracks AI service usage limits",
   "author": "AI Usage Bar",
   "main": "main.js",
