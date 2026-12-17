@@ -1,7 +1,7 @@
 {
   "name": "ai-usage-bar",
-  "version": "1.7.2",
-  "description": "Mac menubar app that tracks AI service usage limits",
+  "version": "1.7.3",
+  "description": "Menu bar and system tray app that tracks AI service usage limits",
   "author": "AI Usage Bar",
   "main": "main.js",
   "repository": {
@@ -11,7 +11,9 @@
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --mac --universal --publish never",
+    "build:win": "electron-builder --win --x64 --publish never",
     "release": "electron-builder --mac --universal --publish always",
+    "release:win": "electron-builder --win --x64 --publish always",
     "build:arm64": "electron-builder --mac --arm64",
     "build:x64": "electron-builder --mac --x64",
     "test:cursor": "node scripts/test-cursor-usage.js",
@@ -35,6 +37,20 @@
         "dmg",
         "zip"
       ]
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI Usage"
     },
     "publish": [
       {

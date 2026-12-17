@@ -1,4 +1,4 @@
-const { app, ipcMain, Menu, safeStorage } = require('electron');
+const { app, ipcMain, Menu, nativeTheme, safeStorage } = require('electron');
 if (!app?.whenReady) {
   process.stderr.write(
     '[ai-usage-bar] Must be started with Electron (e.g. npm start), not plain Node.\n'
@@ -75,6 +75,13 @@ function buildTrayTooltip(state) {
 
 debug.installProcessHandlers();
 
+if (process.platform === 'win32') {
+  app.setAppUserModelId('xyz.nohotashes.ai-usage-bar');
+}
+
+const hasInstanceLock = app.requestSingleInstanceLock();
+if (!hasInstanceLock) app.quit();
+
 let mb;
 let poller;
 let store;
@@ -97,7 +104,45 @@ function stateForRenderer() {
   };
 }
 
+if (hasInstanceLock) {
+  app.on('second-instance', () => {
+    mb?.showWindow?.();
+  });
+}
+
+function syncTray(state) {
+  const active = poller.activeService();
+  const theme = process.platform === 'win32' && nativeTheme.shouldUseDarkColors ? ':light' : '';
+  const iconKey = (active && !active.error
+    ? `${active.service}:${usageLabelForService(active)}`
+    : 'idle') + theme;
+  const next = active ? iconFromServiceData(active) : createBatteryIcon(0, 'idle');
+  if (next.isEmpty()) {
+    debug.log('WARNING: setImage with empty icon', describeNativeImage(next));
+  }
+  if (iconKey !== lastTrayIconKey) {
+    mb.tray.setImage(next);
+    lastTrayIconKey = iconKey;
+  }
+  if (typeof mb.tray.setToolTip === 'function') {
+    const tip = buildTrayTooltip(state);
+    if (tip !== lastTrayTooltip) {
+      mb.tray.setToolTip(tip);
+      lastTrayTooltip = tip;
+    }
+  }
+  // % lives inside the ring icon — keep the macOS tray title empty.
+  if (process.platform === 'darwin' && typeof mb.tray.setTitle === 'function' && lastTrayTitle !== '') {
+    mb.tray.setTitle('');
+    lastTrayTitle = '';
+  }
+  if (mb.window?.webContents && mb.window.isVisible()) {
+    mb.window.webContents.send('usage-update', stateForRenderer());
+  }
+}
+
 app.whenReady().then(() => {
+  if (!hasInstanceLock) return;
   debug.init(app);
   debug.log('app whenReady');
 
@@ -117,6 +162,8 @@ app.whenReady().then(() => {
         width:     320,
         height:    290,
         resizable: false,
+        skipTaskbar: process.platform === 'win32',
+        backgroundColor: '#1C1C1E',
         webPreferences: {
           preload: path.join(__dirname, 'preload.js'),
           nodeIntegration: false,
@@ -167,38 +214,9 @@ app.whenReady().then(() => {
       mb.tray.popUpContextMenu(trayMenu, bounds);
     });
 
-    poller = new Poller(store, (state) => {
-      // Update tray icon with the active service's capacity ring + in-icon %.
-      // If nothing is active, show idle (dim empty ring).
-      const active = poller.activeService();
-      const iconKey = active && !active.error
-        ? `${active.service}:${usageLabelForService(active)}`
-        : 'idle';
-      const next = active ? iconFromServiceData(active) : createBatteryIcon(0, 'idle');
-      if (next.isEmpty()) {
-        debug.log('WARNING: setImage with empty icon', describeNativeImage(next));
-      }
-      if (iconKey !== lastTrayIconKey) {
-        mb.tray.setImage(next);
-        lastTrayIconKey = iconKey;
-      }
-      if (typeof mb.tray.setToolTip === 'function') {
-        const tip = buildTrayTooltip(state);
-        if (tip !== lastTrayTooltip) {
-          mb.tray.setToolTip(tip);
-          lastTrayTooltip = tip;
-        }
-      }
-      // % lives inside the ring icon — keep tray title empty to save menubar space.
-      if (process.platform === 'darwin' && typeof mb.tray.setTitle === 'function' && lastTrayTitle !== '') {
-        mb.tray.setTitle('');
-        lastTrayTitle = '';
-      }
-
-      // Forward state to the open popover (no-op if window is hidden).
-      if (mb.window?.webContents && mb.window.isVisible()) {
-        mb.window.webContents.send('usage-update', stateForRenderer());
-      }
+    poller = new Poller(store, (state) => syncTray(state));
+    nativeTheme.on('updated', () => {
+      if (mb?.tray && poller) syncTray(poller.getState());
     });
 
     poller.start();

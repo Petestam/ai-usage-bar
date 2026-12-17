@@ -1,6 +1,6 @@
 # AI Usage Bar
 
-A small Mac menubar app that shows how much of your AI quota you’ve used — before you hit a wall mid-task.
+A small menu bar (Mac) and system tray (Windows) app that shows how much of your AI quota you’ve used — before you hit a wall mid-task.
 
 Click the battery icon anytime to see **percent used**, **reset times**, and a breakdown per service. It tracks whichever tool is burning quota fastest.
 
@@ -12,9 +12,17 @@ Click the battery icon anytime to see **percent used**, **reset times**, and a b
 
 ### 1. Install
 
+**Mac**
+
 1. Download the latest **[AI Usage … universal.dmg](https://github.com/Petestam/ai-usage-bar/releases)** from Releases.
 2. Open the DMG and drag **AI Usage** into **Applications**.
 3. Launch **AI Usage** from Applications.
+
+**Windows**
+
+1. From the same Releases page, download **AI Usage Setup …exe** (or the portable **AI Usage …exe**).
+2. Run it. If SmartScreen blocks it, choose **More info → Run anyway** — the build isn’t code-signed yet.
+3. Launch **AI Usage**. It sits in the system tray beside the clock. Left-click the ring for details. Right-click for Refresh and Quit.
 
 **macOS says it can’t open the app?** That’s normal for now — the build isn’t Apple-notarized yet. Try one of these:
 
@@ -34,7 +42,7 @@ For Claude, Cursor, and Codex, click **Sign in**. For OpenAI, paste an API key. 
 
 ### 3. You’re done
 
-A battery icon appears in your menu bar. The number beside it is your current usage %. Click the icon for details.
+A battery icon appears in the menu bar (Mac) or system tray (Windows). The number in the ring is your current usage %. Click the icon for details.
 
 ---
 
@@ -105,9 +113,9 @@ This is separate from claude.ai’s 5-hour / weekly chat limits.
 
 ## Using the app day to day
 
-**Menu bar icon**
+**Menu bar / tray icon**
 
-- **`42%`** next to a filled battery → you’re at 42% of the current limit.
+- **`42`** inside the ring → you’re at 42% of the current limit.
 - **Dim / empty battery** → nothing has moved much in the last ~30 minutes (idle).
 - With multiple services connected, the icon follows whichever is **most active** right now.
 
@@ -119,7 +127,7 @@ This is separate from claude.ai’s 5-hour / weekly chat limits.
 
 **Hide a service you’re not tracking**
 
-In Settings, each service has a **hide / show** link under its field. Hidden services stay configured but won’t appear in the menu bar or popover.
+In Settings, each service has a **hide / show** link under its field. Hidden services stay configured but won’t appear in the icon or popover.
 
 ---
 
@@ -130,6 +138,7 @@ In Settings, each service has a **hide / show** link under its field. Hidden ser
 | **Session expired** | Click **Sign in** for that service and log in again. Or paste a fresh cookie (full Network tab line) and **Save & Refresh**. |
 | **Connection error** | Check you’re online. Try **↻ Refresh**. Open **Settings → Troubleshooting** for details. |
 | **macOS won’t open the app** | Right-click → **Open**, or **System Settings → Privacy & Security → Open Anyway**. |
+| **Windows SmartScreen blocks it** | **More info → Run anyway**. The installer isn’t code-signed yet. |
 | **Nothing saves** | Click **Save & Refresh** — not the back arrow. If a field shows `••••••••`, paste a **new** value to replace it. |
 | **Claude works in browser but not in app** | Click **Sign in** again, or paste the full **cookie** header from Network (not just `sessionKey`). Add **organization ID** if needed. |
 
@@ -139,11 +148,12 @@ In Settings, each service has a **hide / show** link under its field. Hidden ser
 
 ## Privacy
 
-Your keys and cookies stay **on your Mac** in:
+Your keys and cookies stay **on this computer**:
 
-`~/Library/Application Support/AI Usage/ai-usage-config.json`
+- Mac: `~/Library/Application Support/AI Usage/ai-usage-config.json`
+- Windows: `%APPDATA%\AI Usage\ai-usage-config.json`
 
-Secrets are encrypted with Electron `safeStorage` (macOS Keychain). Never share this file or paste it in public.
+Secrets are encrypted with Electron `safeStorage` (macOS Keychain or Windows DPAPI). Never share this file or paste it in public.
 
 ---
 
@@ -172,16 +182,22 @@ CODEX_TEST_COOKIE='paste cookie here' npm run test:codex
 
 ```bash
 npm install
-# Local artifacts only:
+# Mac artifacts only:
 npm run build
+
+# Windows installer + portable exe:
+npm run build:win
 
 # Or build + upload to GitHub Releases (needs GH_TOKEN with repo scope):
 npm run release
+npm run release:win
 ```
 
-Output: `dist/AI Usage-x.x.x-universal.dmg`, `.zip`, plus `latest-mac.yml` (required for auto-update).
+Mac output: `dist/AI Usage-x.x.x-universal.dmg`, `.zip`, plus `latest-mac.yml`.
 
-**Publish:** bump `version` in `package.json`, commit, `git tag vX.Y.Z`, and push the tag. That tag starts the macOS release workflow, which builds the universal app and uploads the zip, blockmap, and `latest-mac.yml` to GitHub Releases. You can still build and upload locally with `npm run release` (needs `GH_TOKEN` with repo scope).
+Windows output: `dist/AI Usage Setup x.x.x.exe`, `dist/AI Usage x.x.x.exe`, plus `latest.yml`.
+
+**Publish:** bump `version` in `package.json`, commit, `git tag vX.Y.Z`, and push the tag. That tag starts the release workflow, which builds the Mac app and the Windows installer and uploads both to GitHub Releases.
 
 **Auto-update:** packaged builds check GitHub Releases ~15s after launch, then every 4 hours. Updates download in the background and install on Quit (or **Settings → Restart now**).
 

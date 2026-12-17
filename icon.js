@@ -1,7 +1,8 @@
-const { nativeImage } = require('electron');
+const { nativeImage, nativeTheme } = require('electron');
 
-// Monochrome capacity ring with % digits inside — frees menubar title space.
-// Black+alpha template image so macOS tints it for light/dark.
+// Monochrome capacity ring with % digits inside.
+// macOS: black+alpha template image so the menu bar tints it.
+// Windows: explicit black or white so the tray icon stays visible.
 const SCALE = 2;
 const CANVAS_W = 22;
 const CANVAS_H = 22;
@@ -42,7 +43,12 @@ function sweepAngle(lx, ly) {
   return a;
 }
 
-function makeBitmap(width, height) {
+function ink() {
+  if (process.platform === 'win32' && nativeTheme.shouldUseDarkColors) return [255, 255, 255];
+  return [0, 0, 0];
+}
+
+function makeBitmap(width, height, rgb) {
   const bytes = Buffer.alloc(width * height * 4, 0);
 
   function stamp(px, py, alpha) {
@@ -52,9 +58,9 @@ function makeBitmap(width, height) {
     if (x < 0 || y < 0 || x >= width || y >= height) return;
     const i = (y * width + x) * 4;
     const a = Math.round(Math.min(255, Math.max(bytes[i + 3], alpha * 255)));
-    bytes[i] = 0;
-    bytes[i + 1] = 0;
-    bytes[i + 2] = 0;
+    bytes[i] = rgb[0];
+    bytes[i + 1] = rgb[1];
+    bytes[i + 2] = rgb[2];
     bytes[i + 3] = a;
   }
 
@@ -141,7 +147,7 @@ function paintDigits(bitmap, text, alpha) {
 function renderBatteryBitmap(consumedPercent, status = 'active') {
   const isIdle = status === 'idle';
   const util = isIdle ? 0 : Math.max(0, Math.min(100, consumedPercent));
-  const bitmap = makeBitmap(CANVAS_W * SCALE, CANVAS_H * SCALE);
+  const bitmap = makeBitmap(CANVAS_W * SCALE, CANVAS_H * SCALE, ink());
 
   paintRing(bitmap, util, isIdle ? 0.28 : 0.2, isIdle ? 0 : 0.95);
   if (!isIdle) {
@@ -153,7 +159,7 @@ function renderBatteryBitmap(consumedPercent, status = 'active') {
     height: CANVAS_H * SCALE,
     scaleFactor: SCALE,
   });
-  if (typeof img.setTemplateImage === 'function') {
+  if (process.platform === 'darwin' && typeof img.setTemplateImage === 'function') {
     img.setTemplateImage(true);
   }
   return img;
@@ -163,7 +169,8 @@ function createBatteryIcon(consumedPercent, status = 'active') {
   const isIdle = status === 'idle';
   const util = isIdle ? 0 : Math.max(0, Math.min(100, consumedPercent));
   const bucket = Math.round(util);
-  const key = `${isIdle ? 'idle' : status}:${bucket}`;
+  const theme = process.platform === 'win32' && nativeTheme.shouldUseDarkColors ? 'light' : 'dark';
+  const key = `${theme}:${isIdle ? 'idle' : status}:${bucket}`;
   const cached = ICON_CACHE.get(key);
   if (cached) return cached;
   const img = renderBatteryBitmap(bucket, isIdle ? 'idle' : status);
